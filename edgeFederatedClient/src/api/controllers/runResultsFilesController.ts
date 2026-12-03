@@ -67,6 +67,9 @@ const cleanErrorField = (value: unknown): string | undefined => {
   return cleaned || undefined
 }
 
+const getParticipantId = (req: Request<RunResultsParams>) =>
+  req.params.participantId ?? req.user?.participantId ?? req.user?.userId
+
 const resolveResultsDirectory = (
   filesDirectory: string,
   consortiumId: string,
@@ -129,11 +132,8 @@ export const listRunFiles = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId, participantId: routeParticipantId } = req.params
-    const participantId =
-      routeParticipantId ??
-      req.user?.participantId ??
-      req.user?.userId
+    const { consortiumId, runId } = req.params
+    const participantId = getParticipantId(req)
     const directoryPath = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
@@ -165,11 +165,8 @@ export const getRunError = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId, participantId: routeParticipantId } = req.params
-    const participantId =
-      routeParticipantId ??
-      req.user?.participantId ??
-      req.user?.userId
+    const { consortiumId, runId } = req.params
+    const participantId = getParticipantId(req)
     const resultsDirectory = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
@@ -208,16 +205,8 @@ export const serveRunFile = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const {
-      consortiumId,
-      runId,
-      participantId: routeParticipantId,
-      splat,
-    } = req.params
-    const participantId =
-      routeParticipantId ??
-      req.user?.participantId ??
-      req.user?.userId
+    const { consortiumId, runId, splat } = req.params
+    const participantId = getParticipantId(req)
     const filePathParam = splat?.join('/') ?? ''
 
     const baseDirectory = resolveResultsDirectory(
@@ -301,11 +290,8 @@ export const serveRunFolder = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId, participantId: routeParticipantId } = req.params
-    const participantId =
-      routeParticipantId ??
-      req.user?.participantId ??
-      req.user?.userId
+    const { consortiumId, runId } = req.params
+    const participantId = getParticipantId(req)
     const directoryPath = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
