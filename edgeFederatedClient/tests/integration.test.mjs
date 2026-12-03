@@ -130,6 +130,25 @@ test('the local API listens on loopback and refuses requests without the local k
   assert.equal(await (await fetch(resultsUrl, { headers: withKey() })).text(), 'public result')
 })
 
+test('results roots list recursively without a slash and one level with a slash', async () => {
+  const resultsUrl = `${edge}/run-results/${consortiumId}/${runId}`
+  const options = { headers: withKey() }
+  for (const [directory, url, content] of [
+    [path.dirname(runPath), resultsUrl, 'consortium'],
+    [runPath, `${resultsUrl}/${participantId}`, 'participant'],
+  ]) {
+    const nested = path.join(directory, 'results', 'nested')
+    await mkdir(nested, { recursive: true })
+    await writeFile(path.join(nested, 'detail.txt'), content)
+    const recursive = await (await fetch(url, options)).json()
+    const immediate = await (await fetch(`${url}/`, options)).json()
+    assert.ok(recursive.some((file) => file.name === 'detail.txt'))
+    assert.ok(immediate.some((file) => file.name === 'nested'))
+    assert.ok(!immediate.some((file) => file.name === 'detail.txt'))
+    assert.equal(await (await fetch(`${url}/nested/detail.txt`, options)).text(), content)
+  }
+})
+
 test('results never serve run kits, consortium config, traversal or symlink escapes', async () => {
   const results = `${edge}/run-results/${consortiumId}/${runId}/${participantId}`
   for (const url of [

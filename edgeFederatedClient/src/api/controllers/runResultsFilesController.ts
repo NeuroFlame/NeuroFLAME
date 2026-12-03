@@ -4,6 +4,7 @@ import fs from 'fs'
 import archiver from 'archiver'
 import { getConfig } from '../../config/config.js'
 import { logger } from '../../logger.js'
+import { RunResultsParams } from '../types.js'
 
 interface FileInfo {
   name: string;
@@ -66,6 +67,9 @@ const cleanErrorField = (value: unknown): string | undefined => {
   return cleaned || undefined
 }
 
+const getParticipantId = (req: Request<RunResultsParams>) =>
+  req.params.participantId ?? req.user?.participantId ?? req.user?.userId
+
 const resolveResultsDirectory = (
   filesDirectory: string,
   consortiumId: string,
@@ -122,15 +126,14 @@ const walkDirectory = (
   return results
 }
 
-export const listRunFiles = async (req: Request, res: Response) => {
+export const listRunFiles = async (
+  req: Request<RunResultsParams>,
+  res: Response,
+) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId, participantId: routeParticipantId } = req.params
-    const participantId = (
-      routeParticipantId ??
-      (req as any).user?.participantId ??
-      (req as any).user?.userId
-    ) as string | undefined
+    const { consortiumId, runId } = req.params
+    const participantId = getParticipantId(req)
     const directoryPath = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
@@ -156,15 +159,14 @@ export const listRunFiles = async (req: Request, res: Response) => {
   }
 }
 
-export const getRunError = async (req: Request, res: Response) => {
+export const getRunError = async (
+  req: Request<RunResultsParams>,
+  res: Response,
+) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId, participantId: routeParticipantId } = req.params
-    const participantId = (
-      routeParticipantId ??
-      (req as any).user?.participantId ??
-      (req as any).user?.userId
-    ) as string | undefined
+    const { consortiumId, runId } = req.params
+    const participantId = getParticipantId(req)
     const resultsDirectory = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
@@ -197,16 +199,15 @@ export const getRunError = async (req: Request, res: Response) => {
   }
 }
 
-export const serveRunFile = async (req: Request, res: Response) => {
+export const serveRunFile = async (
+  req: Request<RunResultsParams>,
+  res: Response,
+) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId, participantId: routeParticipantId } = req.params
-    const participantId = (
-      routeParticipantId ??
-      (req as any).user?.participantId ??
-      (req as any).user?.userId
-    ) as string | undefined
-    const filePathParam = req.params[0] // catch-all route segment
+    const { consortiumId, runId, splat } = req.params
+    const participantId = getParticipantId(req)
+    const filePathParam = splat?.join('/') ?? ''
 
     const baseDirectory = resolveResultsDirectory(
       filesDirectory,
@@ -283,15 +284,14 @@ export const serveRunFile = async (req: Request, res: Response) => {
   }
 }
 
-export const serveRunFolder = async (req: Request, res: Response) => {
+export const serveRunFolder = async (
+  req: Request<RunResultsParams>,
+  res: Response,
+) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId, participantId: routeParticipantId } = req.params
-    const participantId = (
-      routeParticipantId ??
-      (req as any).user?.participantId ??
-      (req as any).user?.userId
-    ) as string | undefined
+    const { consortiumId, runId } = req.params
+    const participantId = getParticipantId(req)
     const directoryPath = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
