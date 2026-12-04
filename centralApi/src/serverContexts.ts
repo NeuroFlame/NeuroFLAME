@@ -53,11 +53,8 @@ export const validateServerAccessToken = async (accessToken: string): Promise<Se
   return { ...context, roles: user.roles }
 }
 
-const wsServerContext = async (
-  ctx: WebSocketContext,
-  msg: any,
-  args: any,
-): Promise<ServerContext> => {
+// graphql-ws also passes (id, payload, args); only the connection context is needed.
+const wsServerContext = async (ctx: WebSocketContext): Promise<ServerContext> => {
   try {
     const { accessToken } = ctx.connectionParams
     return { ...await validateServerAccessToken(accessToken), clientAddress: getClientAddress(ctx.extra?.request) }

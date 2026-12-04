@@ -20,6 +20,7 @@ export const generateTokens = (
 ) => {
   const { shouldExpire = true } = options
 
+  // ACCESS_TOKEN_DURATION is an env string such as "1h"; jsonwebtoken validates it when signing.
   const accessTokenOptions: SignOptions = shouldExpire
     ? { expiresIn: ACCESS_TOKEN_DURATION as SignOptions['expiresIn'] }
     : {}
