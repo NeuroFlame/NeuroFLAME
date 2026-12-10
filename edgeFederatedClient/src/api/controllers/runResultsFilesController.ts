@@ -30,15 +30,21 @@ const MAX_MARKER_BYTES = 64 * 1024
 const isWithin = (base: string, candidate: string): boolean =>
   candidate === base || candidate.startsWith(`${base}${path.sep}`)
 
+// Dotfiles, and anything inside a dot-folder below the results directory, are never served.
+const hasDotSegment = (base: string, candidate: string): boolean =>
+  path.relative(base, candidate).split(path.sep).some((segment) => segment.startsWith('.'))
+
 // Results directories are written by the computation, which can plant symlinks.
-// Resolve them and refuse anything that leaves the run's results directory.
+// Resolve them and refuse anything that leaves the run's results directory or lands on a hidden path.
 const realPathWithin = async (base: string, candidate: string): Promise<string | undefined> => {
   try {
     const [realBase, realCandidate] = await Promise.all([
       fs.promises.realpath(base),
       fs.promises.realpath(candidate),
     ])
-    return isWithin(realBase, realCandidate) ? realCandidate : undefined
+    return isWithin(realBase, realCandidate) && !hasDotSegment(realBase, realCandidate)
+      ? realCandidate
+      : undefined
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw error
@@ -66,9 +72,6 @@ const cleanErrorField = (value: unknown): string | undefined => {
   const cleaned = value.trim().slice(0, MAX_ERROR_FIELD_LENGTH)
   return cleaned || undefined
 }
-
-const getParticipantId = (req: Request<RunResultsParams>) =>
-  req.params.participantId ?? req.user?.participantId ?? req.user?.userId
 
 const resolveResultsDirectory = (
   filesDirectory: string,
@@ -132,8 +135,7 @@ export const listRunFiles = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId } = req.params
-    const participantId = getParticipantId(req)
+    const { consortiumId, runId, participantId } = req.params
     const directoryPath = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
@@ -165,8 +167,7 @@ export const getRunError = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId } = req.params
-    const participantId = getParticipantId(req)
+    const { consortiumId, runId, participantId } = req.params
     const resultsDirectory = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
@@ -205,8 +206,7 @@ export const serveRunFile = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId, splat } = req.params
-    const participantId = getParticipantId(req)
+    const { consortiumId, runId, participantId, splat } = req.params
     const filePathParam = splat?.join('/') ?? ''
 
     const baseDirectory = resolveResultsDirectory(
@@ -224,7 +224,12 @@ export const serveRunFile = async (
       return res.status(403).json({ error: 'Unauthorized access' })
     }
 
-    // Fail fast if it doesn't exist, or a symlink leads outside the results directory
+    if (hasDotSegment(resolvedBase, resolvedFile)) {
+      logger.warn(`Hidden path access attempt: ${resolvedFile}`)
+      return res.status(404).send('File not found')
+    }
+
+    // Fail fast if it doesn't exist, or a symlink leads outside the results directory or to a hidden path
     const realFile = await realPathWithin(resolvedBase, resolvedFile)
     if (!realFile) {
       logger.warn(`File not found: ${resolvedFile}`)
@@ -273,11 +278,9 @@ export const serveRunFile = async (
 
     // ✅ Serve other files
     if (stat.isFile()) {
-      // Express 5 hides files under any dot-folder (e.g. ~/.config on Linux); only hide dotfiles, as Express 4 did
-      return res.sendFile(path.basename(realFile), {
-        root: path.dirname(realFile),
-        dotfiles: path.basename(realFile).startsWith('.') ? 'ignore' : 'allow',
-      })
+      // Pass root so a dot-folder above the results directory (e.g. ~/.config on Linux) isn't treated as hidden.
+      // Hidden paths inside the results directory were already refused above.
+      return res.sendFile(path.basename(realFile), { root: path.dirname(realFile) })
     }
 
     logger.warn(`Unsupported file type at path: ${resolvedFile}`)
@@ -294,8 +297,7 @@ export const serveRunFolder = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId } = req.params
-    const participantId = getParticipantId(req)
+    const { consortiumId, runId, participantId } = req.params
     const directoryPath = resolveResultsDirectory(
       filesDirectory,
       consortiumId,

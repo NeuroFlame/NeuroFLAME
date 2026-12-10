@@ -40,7 +40,7 @@ export default function NiiVueViewer({ fileUrl }: NiiVueViewerProps) {
 
   // Animate timecourse
   useEffect(() => {
-    let interval: NodeJS.Timeout
+    let interval: ReturnType<typeof setInterval> | undefined
     if (playing && numFrames > 1) {
       interval = setInterval(() => {
         setCurrentFrame((prev) => {
