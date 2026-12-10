@@ -14,9 +14,9 @@
         "vaultFederatedClient"
     ],
     "devDependencies": {
-        "@changesets/cli": "^3.0.3",
-        "eslint": "^10.13.0",
-        "neostandard": "^0.14.1"
+        "@changesets/cli": "^3.1.0",
+        "eslint": "^10.16.0",
+        "neostandard": "^0.14.2"
     },
     "scripts": {
         "db:start": "docker compose --env-file _devCentralDatabase/.env -f _devCentralDatabase/docker-compose.yaml up -d",
@@ -26,7 +26,6 @@
     },
     "allowScripts": {
         "fsevents@2.3.3": true,
-        "fsevents@2.3.2": true,
         "@apollo/protobufjs@1.2.8": true,
         "bcrypt@6.0.0": true,
         "core-js@3.18.3": true,
@@ -36,8 +35,7 @@
         "es5-ext@0.10.64": true,
         "esbuild@0.25.12": true,
         "protobufjs@7.6.6": true,
-        "ssh2@1.17.0": true,
-        "unrs-resolver@1.11.1": true
+        "ssh2@1.17.0": true
     },
     "overrides": {
         "@apollo/server": {

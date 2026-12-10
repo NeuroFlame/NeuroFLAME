@@ -1,6 +1,5 @@
 import { ACCESS_TOKEN, HTTP_URL } from '../../config.js'
 import { logger } from '../../logger.js'
-import fetch from 'node-fetch' // Import node-fetch
 import type { ResolvedComputationImage } from '../nodeManager/launchNode.js'
 
 // TypeScript interfaces for the GraphQL response
