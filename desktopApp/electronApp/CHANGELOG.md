@@ -1,5 +1,16 @@
 # neuroflame
 
+## 1.2.0
+
+### Minor Changes
+
+- Add dark mode and a run status indicator with a shortcut to local error results. Detect stale or rejected edge sessions and exit cleanly instead of continuing silently. Upgrade the central API to Express 5 and refresh GraphQL, Mongoose, TypeScript, and other service dependencies. Apply security hardening and fix password reset and Singularity CI issues.
+
+### Patch Changes
+
+- Updated dependencies
+  - edge-federated-client@1.9.0
+
 ## 1.1.1
 
 ### Patch Changes
