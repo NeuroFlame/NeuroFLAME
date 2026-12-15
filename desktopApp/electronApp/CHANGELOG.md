@@ -1,5 +1,13 @@
 # neuroflame
 
+## 1.2.2
+
+### Patch Changes
+
+- Show hidden files such as .neuroflame_error.json on the run results page again; they now open instead of returning a not-found error.
+- Updated dependencies
+  - edge-federated-client@1.9.2
+
 ## 1.2.1
 
 ### Patch Changes
