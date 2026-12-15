@@ -115,15 +115,7 @@ const runComputation = async (page: Page) => {
     }
     await page.getByRole('button', { name: /view consortium details/i }).click()
   } else {
-    const activeToggle = page.getByRole('checkbox', { name: /^Active$/i })
-    if (!(await activeToggle.isChecked())) {
-      await activeToggle.click()
-    }
-
-    const readyToggle = page.getByRole('checkbox', { name: /^Ready$/i })
-    if (!(await readyToggle.isChecked())) {
-      await readyToggle.click()
-    }
+    await setActiveAndReady(page)
   }
 
   // Start run
@@ -134,10 +126,68 @@ const runComputation = async (page: Page) => {
   await expectRunResults(page)
 }
 
+const setActiveAndReady = async (page: Page) => {
+  const activeToggle = page.getByRole('checkbox', { name: /^Active$/i })
+  if (!(await activeToggle.isChecked({ timeout: EXIST_TIMEOUT }))) {
+    await activeToggle.click()
+  }
+
+  const readyToggle = page.getByRole('checkbox', { name: /^Ready$/i })
+  if (!(await readyToggle.isChecked({ timeout: EXIST_TIMEOUT }))) {
+    await readyToggle.click()
+  }
+}
+
+// Sets this client's data directory on the consortium details page. The field is
+// local to the client profile, so it is saved only when it differs.
+const setDataDirectory = async (page: Page, dataDir: string) => {
+  const input = page.getByPlaceholder(/enter your data directory path/i)
+  await input.click({ timeout: EXIST_TIMEOUT })
+  await input.fill(dataDir)
+  const save = page.getByRole('button', { name: /^save$/i })
+  if (await save.isVisible().catch(() => false)) {
+    await save.click()
+  } else {
+    await page.getByRole('button', { name: /^cancel$/i }).click()
+  }
+}
+
+// Starts a run from the consortium details page and waits for that exact run.
+// A reused consortium already shows its previous run's Results button, so the
+// test waits for the latest-run card to show a new run ID before trusting it.
+// (Start Run's own "Run Started" label is transient and can be lost when the
+// details page re-renders on the run-started subscription.)
+const runFromDetails = async (page: Page, runTimeout: number) => {
+  const latestRun = page.getByText('Latest Run', { exact: true }).locator('..')
+  const runIdText = latestRun.getByText(/^[0-9a-f]{24}$/)
+  const previousRunId = await runIdText.textContent({ timeout: 2000 }).catch(() => null)
+
+  await setActiveAndReady(page)
+  await page.getByRole('button', { name: /^start run$/i }).click({ timeout: EXIST_TIMEOUT })
+
+  if (previousRunId) {
+    await expect(runIdText).not.toHaveText(previousRunId, { timeout: EXIST_TIMEOUT })
+  } else {
+    await expect(runIdText).toBeVisible({ timeout: EXIST_TIMEOUT })
+  }
+  const runId = (await runIdText.textContent())?.trim()
+  if (!runId) throw new Error('The latest-run card did not show the new run ID')
+  await expect(latestRun.getByText(/^(Complete|Error)$/)).toBeVisible({ timeout: runTimeout })
+  await expect(latestRun.getByText('Complete', { exact: true }), `run ${runId} ended in Error`)
+    .toBeVisible({ timeout: 1000 })
+
+  await latestRun.getByRole('button', { name: /^results$/i }).click()
+  await page.waitForURL(new RegExp(`/run/results/[^/]+/${runId}$`), { timeout: EXIST_TIMEOUT })
+  await expectRunResults(page)
+  return runId
+}
+
 export { SRR_FREESURFER_SITE1_DIR }
 
 export default {
   select: selectComputation,
   setDataForSRRFreesurfer,
+  setDataDirectory,
   run: runComputation,
+  runFromDetails,
 }

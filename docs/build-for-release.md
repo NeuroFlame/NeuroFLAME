@@ -95,3 +95,34 @@ cat ~/.local/state/neuroflame-release/deployed.json
 After a release is published, trigger an immediate check with
 `sudo systemctl start neuroflame-release-deploy.service`. Pause automatic updates
 with `sudo systemctl stop neuroflame-release-deploy.timer`.
+
+### Production smoke test
+
+After production restarts on a new release, run one real single-round ridge
+regression against it from a development checkout:
+
+```bash
+# Prerequisites: Docker running, and the React dev server on port 3000
+# (`npm start --workspace desktopApp/reactApp`), because unpackaged test builds load it.
+cd desktopApp/electronApp
+npm run test-prod-smoke
+```
+
+The test uses one dedicated production account,
+`neuroflame-prod-smoke@example.com` by default. On first use it registers that
+account with a random password and saves it to the git-ignored, owner-only
+`_devTestDirectories/prod-smoke-account.json`; later checks reuse it. To share the
+account across machines, set `NF_PROD_SMOKE_PASSWORD` (and optionally
+`NF_PROD_SMOKE_USERNAME`) instead. The test reuses one consortium that account
+leads (`neuroflame-prod-smoke` by default). The first run creates and
+configures it through the wizard. Later runs reuse it, so every check adds one run
+record but never another user or consortium. There is no API to delete either. The test
+follows the run ID returned by **Start Run**, so it never passes on an earlier
+run's results. It uses the synthetic FreeSurfer site 1 data in `tests/data`.
+
+It launches the app as production client 9 (edge port 3011), with its own
+persistent profile, so it does not disturb `start-production` profiles. Optional
+settings are `NF_PROD_SMOKE_CONSORTIUM`, `NF_PROD_SMOKE_COMPUTATION`,
+`NF_PROD_SMOKE_CLIENT`, and `NF_PROD_SMOKE_RUN_TIMEOUT_MS` (default 10 minutes).
+The `prod-smoke` Playwright project exists only when `NF_PROD_SMOKE=1`, so a plain
+`playwright test` and CI never reach production.

@@ -30,6 +30,14 @@ const MAX_MARKER_BYTES = 64 * 1024
 const isWithin = (base: string, candidate: string): boolean =>
   candidate === base || candidate.startsWith(`${base}${path.sep}`)
 
+// Dot-entries in a results directory are NeuroFLAME/computation internals, such as
+// .neuroflame_error.json, which the UI reads through getRunError instead. They are
+// neither listed nor served as result files.
+const isHiddenName = (name: string): boolean => name.startsWith('.')
+
+const hasHiddenSegment = (relativePath: string): boolean =>
+  relativePath.split(/[\\/]/).some((segment) => segment !== '' && isHiddenName(segment))
+
 // Results directories are written by the computation, which can plant symlinks.
 // Resolve them and refuse anything that leaves the run's results directory.
 const realPathWithin = async (base: string, candidate: string): Promise<string | undefined> => {
@@ -102,6 +110,7 @@ const walkDirectory = (
   let results: FileInfo[] = []
 
   for (const entry of entries) {
+    if (isHiddenName(entry.name)) continue
     const fullPath = path.join(dirPath, entry.name)
     const stat = fs.lstatSync(fullPath)
     const relativePath = path.relative(rootPath, fullPath) // key fix here
@@ -224,8 +233,10 @@ export const serveRunFile = async (
       return res.status(403).json({ error: 'Unauthorized access' })
     }
 
-    // Fail fast if it doesn't exist, or a symlink leads outside the results directory
-    const realFile = await realPathWithin(resolvedBase, resolvedFile)
+    // Fail fast if it is hidden, doesn't exist, or a symlink leads outside the results directory
+    const realFile = hasHiddenSegment(path.relative(resolvedBase, resolvedFile))
+      ? undefined
+      : await realPathWithin(resolvedBase, resolvedFile)
     if (!realFile) {
       logger.warn(`File not found: ${resolvedFile}`)
       return res.status(404).send('File not found')
@@ -236,6 +247,7 @@ export const serveRunFile = async (
     // ✅ Handle directories
     if (stat.isDirectory()) {
       const entries = fs.readdirSync(realFile, { withFileTypes: true })
+        .filter((entry) => !isHiddenName(entry.name))
 
       const directoryContents: FileInfo[] = entries.map((entry) => {
         // URLs follow the requested path; filesystem access uses the resolved one.
@@ -273,7 +285,15 @@ export const serveRunFile = async (
 
     // ✅ Serve other files
     if (stat.isFile()) {
-      return res.sendFile(realFile)
+      // Hidden names inside the results directory are rejected above. send's own
+      // dotfile check would also reject a configured base path such as
+      // ~/.neuroflame/base, so it is disabled here. The callback keeps send errors
+      // out of Express's default handler, which logs a stack trace.
+      return res.sendFile(realFile, { dotfiles: 'allow' }, (error) => {
+        if (!error) return
+        logger.warn(`Failed to send run file ${resolvedFile}: ${error.message}`)
+        if (!res.headersSent) res.status(404).send('File not found')
+      })
     }
 
     logger.warn(`Unsupported file type at path: ${resolvedFile}`)

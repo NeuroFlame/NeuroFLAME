@@ -19,14 +19,16 @@ const configPathFor = (configName: string) =>
   path.resolve(__dirname, '../../../../configs', `${configName}.json`)
 
 async function createInstance(appId: string | number, configName = 'electronApp1') {
-  const instanceId = `test-${appId}`
+  return launchInstance(appId, [`--config=${configPathFor(configName)}`])
+}
 
-  const configPath = configPathFor(configName)
+async function launchInstance(appId: string | number, profileArgs: string[]) {
+  const instanceId = `test-${appId}`
 
   const app = await electron.launch({
     args: [
       appPath,
-      `--config=${configPath}`,
+      ...profileArgs,
       '--enable-logging',
       '--log-level=0',
     ],
@@ -71,10 +73,19 @@ async function setup(instanceCount = 1, configName?: string) {
   return instances.map((instance) => instance.appPage)
 }
 
+// In NODE_ENV=test the app ignores --config and uses the localhost test config;
+// a production-client profile reads the production defaults instead and keeps its
+// own persistent userData, session, and edge port (3002 + client).
+async function setupProductionClient(client: number) {
+  const instance = await launchInstance(`production-${client}`, [`--production-client=${client}`])
+  instances.push(instance)
+  return instance.appPage
+}
+
 async function destroyAllInstances() {
   const currentInstances = instances
   instances = []
   await Promise.all(currentInstances.map((instance) => instance.app.close()))
 }
 
-export { configPathFor, createInstance, destroyAllInstances, setup }
+export { configPathFor, createInstance, destroyAllInstances, setup, setupProductionClient }

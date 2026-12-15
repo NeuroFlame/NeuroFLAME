@@ -17,6 +17,7 @@ import {
 import { RunDetails } from '../../apis/centralApi/generated/graphql'
 import { useRunErrorDetails } from './useRunErrorDetails'
 import { RunErrorCard } from '../RunDetails/RunErrorCard'
+import { electronApi } from '../../apis/electronApi/electronApi'
 
 function RunErrorsDisplay({
   localComputationError,
@@ -113,6 +114,22 @@ export default function RunResults() {
   } = useRunErrorDetails(runId)
 
   const [currentFile, setCurrentFile] = useState<string>('')
+  const [folderError, setFolderError] = useState<string | null>(null)
+
+  const handleOpenResultsFolder = async () => {
+    setFolderError(null)
+    try {
+      const result = await electronApi.openRunResultsFolder({
+        consortiumId: consortiumId ?? '',
+        runId: runId ?? '',
+        participantId: userId,
+      })
+      if (!result.opened) setFolderError(result.error)
+    } catch (openError) {
+      console.error('Failed to open results folder', openError)
+      setFolderError('Could not open the results folder.')
+    }
+  }
 
   useEffect(() => {
     const handler = (event: MessageEvent) => {
@@ -225,6 +242,17 @@ export default function RunResults() {
             >
               Download Results
             </Button>
+            <Button
+              variant='outlined'
+              color='primary'
+              style={{ margin: '0 0 1rem 1rem' }}
+              onClick={handleOpenResultsFolder}
+            >
+              Open Results Folder
+            </Button>
+            {folderError && (
+              <Typography color='error' fontSize='small'>{folderError}</Typography>
+            )}
           </Box>
         </Box>
       </Grid>

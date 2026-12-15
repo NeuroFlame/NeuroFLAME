@@ -20,6 +20,7 @@
     "start-configured-2": "npm run build && electron . --config=../../configs/electronApp2.json",
     "start-configured-3": "npm run build && electron . --config=../../configs/electronApp3.json",
     "test": "npm run build && playwright test",
+    "test-prod-smoke": "npm run build && NF_PROD_SMOKE=1 playwright test --project=prod-smoke",
     "test-unit": "npm run build && node --test tests/*.test.mjs",
     "test-production-clients": "npm run build && node --test tests/integration/productionClients.test.mjs",
     "test-version-compatibility": "npm run build && node --test tests/versionCompatibility.test.mjs"

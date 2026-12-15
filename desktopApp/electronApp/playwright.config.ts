@@ -46,5 +46,10 @@ export default defineConfig({
       name: 'admin',
       testMatch: '**/admin/**/*.test.ts',
     },
+    // Targets production, so it exists only when explicitly requested and never
+    // runs as part of a plain `playwright test` or CI.
+    ...(process.env.NF_PROD_SMOKE === '1'
+      ? [{ name: 'prod-smoke', testMatch: '**/prodSmoke/**/*.test.ts' }]
+      : []),
   ],
 })

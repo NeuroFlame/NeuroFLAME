@@ -71,7 +71,16 @@ interface ElectronAPI {
   terminalInput: (input: any) => Promise<{ input: any }>;
   removeTerminalOutputListener: () => void;
   getEdgeClientLogs: (options?: { maxBytes?: number; maxLines?: number }) => Promise<EdgeClientLogsResponse>;
+  openRunResultsFolder: (ids: RunResultsFolderIds) => Promise<OpenRunResultsFolderResult>;
 }
+
+export interface RunResultsFolderIds {
+  consortiumId: string;
+  runId: string;
+  participantId: string;
+}
+
+export type OpenRunResultsFolderResult = { opened: true } | { opened: false; error: string }
 
 declare global {
   interface Window {
@@ -94,4 +103,5 @@ export const electronApi = {
   spawnTerminal,
   removeTerminalOutputListener,
   getEdgeClientLogs,
+  openRunResultsFolder: (ids: RunResultsFolderIds) => window.ElectronAPI.openRunResultsFolder(ids),
 }

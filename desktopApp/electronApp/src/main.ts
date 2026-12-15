@@ -33,6 +33,7 @@ import {
 } from './versionCompatibility.js'
 import { initializeAutoUpdates } from './autoUpdate.js'
 import { configureProductionClient } from './productionClient.js'
+import { resolveRunResultsFolder } from './runResultsFolder.js'
 
 app.setName('NeuroFLAME')
 const productionClient = configureProductionClient(app, process.argv.slice(1))
@@ -386,6 +387,27 @@ appIpc.handle('openConfig', openConfig)
 appIpc.handle('saveConfig', async (_e, configString) => await saveConfig(configString))
 appIpc.handle('applyDefaultConfig', applyDefaultConfig)
 appIpc.handle('getEdgeClientLogs', (_event, options) => getEdgeClientLogLines(options))
+
+// The renderer sends only run IDs; the folder is derived from this machine's own
+// configured base directory and validated before the OS file manager opens it.
+appIpc.handle('openRunResultsFolder', async (_event, ids: unknown) => {
+  try {
+    const config = await getConfig()
+    const baseDirectory = config.edgeClientConfig?.pathBaseDirectory ||
+      path.join(app.getPath('userData'), 'base')
+    const folder = await resolveRunResultsFolder(baseDirectory, ids)
+    if (!folder) return { opened: false, error: 'No results folder exists for this run on this computer.' }
+    const openError = await shell.openPath(folder)
+    if (openError) {
+      logger.warn(`Failed to open run results folder ${folder}: ${openError}`)
+      return { opened: false, error: 'Could not open the results folder.' }
+    }
+    return { opened: true }
+  } catch (error) {
+    logger.error(`Failed to resolve run results folder: ${error instanceof Error ? error.message : String(error)}`)
+    return { opened: false, error: 'Could not open the results folder.' }
+  }
+})
 
 appIpc.handle('useDirectoryDialog', (_e, pathString) => {
   if (mainWindow) return useDirectoryDialog({ mainWindow, pathString })
