@@ -1,5 +1,11 @@
 # edge-federated-client
 
+## 1.9.1
+
+### Patch Changes
+
+- Add an Open Results Folder button to the run results page. Stop failed-run results pages from requesting hidden internal files, which produced NotFoundError stack traces, and serve result files correctly when the data directory sits under a dot-folder. Add an opt-in production smoke test.
+
 ## 1.9.0
 
 ### Minor Changes
