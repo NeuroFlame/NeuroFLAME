@@ -1,5 +1,32 @@
 # neuroflame
 
+## 1.2.2
+
+### Patch Changes
+
+- Show hidden files such as .neuroflame_error.json on the run results page again; they now open instead of returning a not-found error.
+- Updated dependencies
+  - edge-federated-client@1.9.2
+
+## 1.2.1
+
+### Patch Changes
+
+- Add an Open Results Folder button to the run results page. Stop failed-run results pages from requesting hidden internal files, which produced NotFoundError stack traces, and serve result files correctly when the data directory sits under a dot-folder. Add an opt-in production smoke test.
+- Updated dependencies
+  - edge-federated-client@1.9.1
+
+## 1.2.0
+
+### Minor Changes
+
+- Add dark mode and a run status indicator with a shortcut to local error results. Detect stale or rejected edge sessions and exit cleanly instead of continuing silently. Upgrade the central API to Express 5 and refresh GraphQL, Mongoose, TypeScript, and other service dependencies. Apply security hardening and fix password reset and Singularity CI issues.
+
+### Patch Changes
+
+- Updated dependencies
+  - edge-federated-client@1.9.0
+
 ## 1.1.1
 
 ### Patch Changes

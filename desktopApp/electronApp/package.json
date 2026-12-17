@@ -1,6 +1,6 @@
 {
   "name": "neuroflame",
-  "version": "1.1.1",
+  "version": "1.2.2",
   "description": "desktop app",
   "main": "build/main.js",
   "type": "module",
@@ -20,6 +20,7 @@
     "start-configured-2": "npm run build && electron . --config=../../configs/electronApp2.json",
     "start-configured-3": "npm run build && electron . --config=../../configs/electronApp3.json",
     "test": "npm run build && playwright test",
+    "test-prod-smoke": "npm run build && NF_PROD_SMOKE=1 playwright test --project=prod-smoke",
     "test-unit": "npm run build && node --test tests/*.test.mjs",
     "test-production-clients": "npm run build && node --test tests/integration/productionClients.test.mjs",
     "test-version-compatibility": "npm run build && node --test tests/versionCompatibility.test.mjs"
@@ -28,7 +29,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "edge-federated-client": "1.8.1",
+    "edge-federated-client": "1.9.2",
     "electron-updater": "6.6.2",
     "winston": "^3.19.0",
     "xterm": "^5.3.0",

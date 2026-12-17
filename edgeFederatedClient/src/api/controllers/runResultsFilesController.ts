@@ -278,9 +278,16 @@ export const serveRunFile = async (
 
     // ✅ Serve other files
     if (stat.isFile()) {
-      // Pass root so a dot-folder above the results directory (e.g. ~/.config on Linux) isn't treated as hidden.
-      // Hidden paths inside the results directory were already refused above.
-      return res.sendFile(path.basename(realFile), { root: path.dirname(realFile) })
+      // Pass root so a dot-folder above the results directory (e.g. ~/.config on Linux,
+      // or a base path such as ~/.neuroflame/base) isn't treated as hidden.
+      // Hidden paths inside the results directory were already refused above; the
+      // terminal error marker is exposed through getRunError instead.
+      // The callback keeps send errors out of Express's default handler, which logs a stack trace.
+      return res.sendFile(path.basename(realFile), { root: path.dirname(realFile) }, (error) => {
+        if (!error) return
+        logger.warn(`Failed to send run file ${resolvedFile}: ${error.message}`)
+        if (!res.headersSent) res.status(404).send('File not found')
+      })
     }
 
     logger.warn(`Unsupported file type at path: ${resolvedFile}`)

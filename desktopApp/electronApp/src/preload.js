@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('ElectronAPI', {
     ipcRenderer.removeAllListeners('terminalOutput'),
   getEdgeClientLogs: async (options) =>
     ipcRenderer.invoke('getEdgeClientLogs', options),
+  openRunResultsFolder: async (ids) =>
+    ipcRenderer.invoke('openRunResultsFolder', ids),
 })
 
 console.log('preload.js loaded')
