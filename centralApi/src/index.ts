@@ -28,7 +28,6 @@ import { backfillInviteTokenDigests } from './database/backfillInviteTokenDigest
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 const inviteSiteDir = join(__dirname, '..', 'public', 'invite')
-const inviteSiteIndex = join(inviteSiteDir, 'index.html')
 
 if (LOG_PATH) {
   logToPath(LOG_PATH)
@@ -128,10 +127,10 @@ export async function start({
     }),
   )
   app.get('/invite', (_req, res) => {
-    res.sendFile(inviteSiteIndex)
+    res.sendFile('index.html', { root: inviteSiteDir })
   })
   app.get('/invite/:inviteToken', (_req, res) => {
-    res.sendFile(inviteSiteIndex)
+    res.sendFile('index.html', { root: inviteSiteDir })
   })
 
   app.post('/authenticateToken', authenticateToken)

@@ -7,7 +7,7 @@ export function useEdgeClientLogs(initialLines: number = 200, timeoutMs: number 
   const [lines, setLines] = useState<string[]>([])
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
-  const timerRef = useRef<NodeJS.Timeout | null>(null)
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const getLogs = useCallback(async () => {
     setLoading(true)

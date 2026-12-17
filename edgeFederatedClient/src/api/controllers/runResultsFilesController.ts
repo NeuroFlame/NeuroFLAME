@@ -30,15 +30,21 @@ const MAX_MARKER_BYTES = 64 * 1024
 const isWithin = (base: string, candidate: string): boolean =>
   candidate === base || candidate.startsWith(`${base}${path.sep}`)
 
+// Dotfiles, and anything inside a dot-folder below the results directory, are never served.
+const hasDotSegment = (base: string, candidate: string): boolean =>
+  path.relative(base, candidate).split(path.sep).some((segment) => segment.startsWith('.'))
+
 // Results directories are written by the computation, which can plant symlinks.
-// Resolve them and refuse anything that leaves the run's results directory.
+// Resolve them and refuse anything that leaves the run's results directory or lands on a hidden path.
 const realPathWithin = async (base: string, candidate: string): Promise<string | undefined> => {
   try {
     const [realBase, realCandidate] = await Promise.all([
       fs.promises.realpath(base),
       fs.promises.realpath(candidate),
     ])
-    return isWithin(realBase, realCandidate) ? realCandidate : undefined
+    return isWithin(realBase, realCandidate) && !hasDotSegment(realBase, realCandidate)
+      ? realCandidate
+      : undefined
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw error
@@ -66,9 +72,6 @@ const cleanErrorField = (value: unknown): string | undefined => {
   const cleaned = value.trim().slice(0, MAX_ERROR_FIELD_LENGTH)
   return cleaned || undefined
 }
-
-const getParticipantId = (req: Request<RunResultsParams>) =>
-  req.params.participantId ?? req.user?.participantId ?? req.user?.userId
 
 const resolveResultsDirectory = (
   filesDirectory: string,
@@ -132,8 +135,7 @@ export const listRunFiles = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId } = req.params
-    const participantId = getParticipantId(req)
+    const { consortiumId, runId, participantId } = req.params
     const directoryPath = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
@@ -165,8 +167,7 @@ export const getRunError = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId } = req.params
-    const participantId = getParticipantId(req)
+    const { consortiumId, runId, participantId } = req.params
     const resultsDirectory = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
@@ -205,8 +206,7 @@ export const serveRunFile = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId, splat } = req.params
-    const participantId = getParticipantId(req)
+    const { consortiumId, runId, participantId, splat } = req.params
     const filePathParam = splat?.join('/') ?? ''
 
     const baseDirectory = resolveResultsDirectory(
@@ -224,7 +224,12 @@ export const serveRunFile = async (
       return res.status(403).json({ error: 'Unauthorized access' })
     }
 
-    // Fail fast if it doesn't exist, or a symlink leads outside the results directory
+    if (hasDotSegment(resolvedBase, resolvedFile)) {
+      logger.warn(`Hidden path access attempt: ${resolvedFile}`)
+      return res.status(404).send('File not found')
+    }
+
+    // Fail fast if it doesn't exist, or a symlink leads outside the results directory or to a hidden path
     const realFile = await realPathWithin(resolvedBase, resolvedFile)
     if (!realFile) {
       logger.warn(`File not found: ${resolvedFile}`)
@@ -273,12 +278,12 @@ export const serveRunFile = async (
 
     // ✅ Serve other files
     if (stat.isFile()) {
-      // The path is already confined to this run's results directory above, so
-      // dot-files such as .neuroflame_error.json are served like any other result.
-      // send's default dotfile handling 404s them, and would also reject a base
-      // path such as ~/.neuroflame/base. The callback keeps send errors out of
-      // Express's default handler, which logs a stack trace.
-      return res.sendFile(realFile, { dotfiles: 'allow' }, (error) => {
+      // Pass root so a dot-folder above the results directory (e.g. ~/.config on Linux,
+      // or a base path such as ~/.neuroflame/base) isn't treated as hidden.
+      // Hidden paths inside the results directory were already refused above; the
+      // terminal error marker is exposed through getRunError instead.
+      // The callback keeps send errors out of Express's default handler, which logs a stack trace.
+      return res.sendFile(path.basename(realFile), { root: path.dirname(realFile) }, (error) => {
         if (!error) return
         logger.warn(`Failed to send run file ${resolvedFile}: ${error.message}`)
         if (!res.headersSent) res.status(404).send('File not found')
@@ -299,8 +304,7 @@ export const serveRunFolder = async (
 ) => {
   try {
     const { pathBaseDirectory: filesDirectory } = await getConfig()
-    const { consortiumId, runId } = req.params
-    const participantId = getParticipantId(req)
+    const { consortiumId, runId, participantId } = req.params
     const directoryPath = resolveResultsDirectory(
       filesDirectory,
       consortiumId,
